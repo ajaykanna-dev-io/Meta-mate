@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: metamate
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your shell before starting PostgreSQL}
+      POSTGRES_DB: metamate
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - metamate_postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U metamate -d metamate"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  metamate_postgres:

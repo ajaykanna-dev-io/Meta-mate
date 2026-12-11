@@ -1,0 +1,31 @@
+// Isolated Phase 3 acceptance: no background worker or access to other users' jobs.
+import 'dotenv/config';
+import {readFile,writeFile,mkdir} from 'node:fs/promises';
+import {randomBytes} from 'node:crypto';
+import {createPool} from '../src/db.js';
+import {createStore} from '../src/store.js';
+import {createApp} from '../src/app.js';
+import {hashPassword} from '../src/auth.js';
+import {applyBrowserEvent,browserVerdict} from '../src/browser-demo.worker.js';
+
+const db=createPool();
+await db.query('SELECT id FROM session_chat_turns LIMIT 1');
+const base=createStore(db);
+const user=await base.createUser({name:'Chat Acceptance',email:`discovery-test-${randomBytes(16).toString('hex')}@example.com`,passwordHash:await hashPassword('discovery acceptance passphrase')});
+const store=createStore(db,{workerUserId:user.id});
+const knowledge=JSON.parse(await readFile(new URL('../../../.artifacts/discovery-smoke.json',import.meta.url),'utf8'));
+const events=JSON.parse(await readFile(new URL('../../../.artifacts/browser-demo-smoke.json',import.meta.url),'utf8'));
+const product=await store.registerProduct(user.id,'https://books.toscrape.com/');
+const productLease=await store.claimProduct();
+await store.finishProduct(product.id,productLease.lease_id,knowledge);
+const session=await store.createSession(user.id,{productName:knowledge.productName,productUrl:product.url,productId:product.id,prospectName:'Demo Prospect',prospectEmail:'prospect@example.com',company:'',goal:'Explore book categories and product details',mode:'agent',ownerEmail:'',plan:null,planningStatus:'unavailable'});
+const run=await store.queueBrowserDemo(user.id,session.id);
+const browserLease=await store.claimBrowserDemo();
+const report={workflows:[],observations:[],sequence:0};
+for(const event of events)applyBrowserEvent(report,event,product.url);
+await store.finishBrowserDemo(run.id,browserLease.lease_id,browserVerdict(report),report);
+const metadata=new URL('../../../.artifacts/discovery-acceptance-user.json',import.meta.url);
+await mkdir(new URL('.',metadata),{recursive:true});
+await writeFile(metadata,JSON.stringify({id:user.id,email:user.email,sessionId:session.id}));
+const server=createApp({store,webOrigin:'http://127.0.0.1:5174',secureCookies:false,agentUrl:'http://127.0.0.1:8011'}).listen(5011,'127.0.0.1',()=>console.log('Chat acceptance API ready; captured evidence belongs only to the temporary QA account.'));
+for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>server.close(async()=>{await db.end();process.exit(0)}));

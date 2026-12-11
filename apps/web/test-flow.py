@@ -1,0 +1,65 @@
+"""Manual browser acceptance check against the isolated development ports."""
+import os
+from uuid import uuid4
+from playwright.sync_api import sync_playwright, expect
+
+with sync_playwright() as p:
+    browser = p.chromium.launch()
+    page = browser.new_page(viewport={"width": 1440, "height": 1080})
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(os.environ.get("METAMATE_WEB_URL", "http://localhost:5173"))
+    expect(page.get_by_role("heading", name="Welcome back.")).to_be_visible()
+    page.get_by_role("button", name="Create an account").click()
+    email = f"acceptance-{uuid4().hex}@example.com"
+    password = "acceptance testing passphrase"
+    page.get_by_label("Full name", exact=True).fill("Test Owner")
+    page.get_by_label("Email", exact=True).fill(email)
+    page.get_by_label("Password", exact=True).fill(password)
+    page.get_by_role("button", name="Create account").click()
+    expect(page.get_by_role("heading", name="Great demos start here.")).to_be_visible()
+    page.get_by_label("Product name", exact=True).fill("Acceptance test product")
+    page.get_by_label("Product URL", exact=True).fill("https://example.com")
+    page.get_by_label("Full name", exact=True).fill("Test Prospect")
+    page.get_by_label("Work email", exact=True).fill("prospect@example.com")
+    page.get_by_label("What would they like to explore?").fill("Explore team onboarding")
+    page.get_by_role("radio", name="Better together").check()
+    page.get_by_label("Team member email").fill("owner@example.com")
+    page.get_by_role("button", name="Prepare demo").click()
+    expect(page.get_by_role("heading", name="Your demo sessions.")).to_be_visible()
+    expect(page.get_by_text("Starter outline based on your inputs.", exact=False)).to_be_visible()
+    expect(page.get_by_text("owner@example.com · booking pending")).to_be_visible()
+    expect(page.get_by_role("button", name="Start browser demo", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Cancel session", exact=True).click()
+    expect(page.get_by_text("Session cancelled.", exact=True)).to_be_visible()
+    page.reload()
+    page.get_by_role("button", name="Sessions", exact=False).first.click()
+    page.get_by_role("button", name="Acceptance test product", exact=False).click()
+    expect(page.get_by_text("Session cancelled.", exact=True)).to_be_visible()
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "Mobile horizontal overflow"
+    page.get_by_role("button", name="New demo").click()
+    expect(page.get_by_label("Product URL", exact=True)).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "Mobile setup overflow"
+    page.get_by_role("button", name="Sign out", exact=True).click()
+    expect(page.get_by_role("heading", name="Welcome back.")).to_be_visible()
+    page.get_by_label("Email", exact=True).fill(email)
+    page.get_by_label("Password", exact=True).fill(password)
+    page.get_by_role("button", name="Sign in", exact=False).first.click()
+    expect(page.get_by_role("heading", name="Great demos start here.")).to_be_visible()
+    page.get_by_role("button", name="Sessions", exact=False).first.click()
+    expect(page.get_by_role("button", name="Acceptance test product", exact=False)).to_be_visible()
+    page.get_by_role("button", name="Sign out", exact=True).click()
+    expect(page.get_by_role("heading", name="Welcome back.")).to_be_visible()
+    page.get_by_role("button", name="Create an account").click()
+    page.get_by_label("Full name", exact=True).fill("Second Owner")
+    page.get_by_label("Email", exact=True).fill(f"second-{uuid4().hex}@example.com")
+    page.get_by_label("Password", exact=True).fill(password)
+    page.get_by_role("button", name="Create account").click()
+    expect(page.get_by_role("heading", name="Great demos start here.")).to_be_visible()
+    page.get_by_role("button", name="Sessions", exact=False).first.click()
+    expect(page.get_by_role("heading", name="Your first demo starts here.")).to_be_visible()
+    expect(page.get_by_role("button", name="Acceptance test product", exact=False)).to_have_count(0)
+    assert not errors, errors
+    print("PASS: signup, assisted setup, Python outline, browser demo entry, cancellation, reload persistence, logout, login, isolated second account, mobile layout, no runtime errors")
+    browser.close()
