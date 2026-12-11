@@ -25,7 +25,8 @@ export async function verifyPassword(password, stored) {
 
 export function createAuth({ store, secureCookies = process.env.NODE_ENV === 'production', authLimit = 20 }) {
   const cookieName = secureCookies ? '__Host-metamate_session' : 'metamate_session';
-  const cookieOptions = { httpOnly: true, secure: secureCookies, sameSite: 'lax', path: '/' };
+  const sameSite = process.env.COOKIE_SAMESITE || (secureCookies ? 'none' : 'lax');
+  const cookieOptions = { httpOnly: true, secure: secureCookies, sameSite, path: '/' };
   function readToken(req) {
     const value = (req.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1);
     return value && /^[a-f0-9]{64}$/.test(value) ? value : null;

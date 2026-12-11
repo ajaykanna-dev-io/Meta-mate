@@ -112,7 +112,7 @@ export default function CallVideo({
                 speaking ? "animate-pulse ring-4 ring-[#d8f25a]/25" : ""
               }`}
             >
-              m
+              S
             </span>
             {vertical && (
               <p className="mt-2.5 text-xs font-medium text-[#b7d3c2]">
@@ -126,7 +126,7 @@ export default function CallVideo({
                     speaking ? "animate-pulse bg-[#d8f25a]" : "bg-emerald-400"
                   }`}
                 />
-                MetaMate AI
+                Sparky
               </span>
             </div>
           </div>

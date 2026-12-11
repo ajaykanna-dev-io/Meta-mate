@@ -424,7 +424,7 @@ export default function CustomerPortal({ user, tab = "dashboard" }) {
                                 session.messages.map((msg) => (
                                   <div key={msg.id}>
                                     <strong className="uppercase text-[#d8f25a]">
-                                      {msg.senderType}:
+                                      {msg.senderType === "ai" ? "Sparky" : msg.senderType}:
                                     </strong>{" "}
                                     <span>{msg.content}</span>
                                   </div>

@@ -697,6 +697,72 @@ async def _execute_async(
             verified = bool(resp) and bool(snapshot.get("title"))
         elif planned_action in ("inspect_page", "extract_visible_content"):
             verified = bool(snapshot.get("title")) and len(extracted_content.strip()) >= 20
+        # Strategy 0e: Highest or lowest priced product -> pick from page & open full product page
+        elif target_section in ("price:highest", "price:lowest"):
+            is_high = target_section == "price:highest"
+            scraped = await scrape_products_on_page(
+                page,
+                snapshot.get("url") or valid_current_url,
+                max_pages=1,
+                interactive_scroll=False,
+            )
+            priced = [
+                p for p in (scraped.get("products") or [])
+                if isinstance(p.get("price"), (int, float)) and p["price"] > 0
+            ]
+            if not priced:
+                sort_label = "price high to low" if is_high else "price low to high"
+                await _apply_filter_on_page(page, sort_label, sort_label)
+                scraped = await scrape_products_on_page(
+                    page,
+                    page.url or valid_current_url,
+                    max_pages=1,
+                    interactive_scroll=False,
+                )
+                priced = [
+                    p for p in (scraped.get("products") or [])
+                    if isinstance(p.get("price"), (int, float)) and p["price"] > 0
+                ]
+            if priced:
+                with_url = []
+                for p in priced:
+                    u = p.get("url")
+                    if not u:
+                        continue
+                    try:
+                        vu = validate_url(u)
+                        if _same_host(urlsplit(vu).netloc, entry.base_origin):
+                            with_url.append((p, vu))
+                    except DiscoveryError:
+                        continue
+                pool = with_url if with_url else [(p, None) for p in priced]
+                chosen, chosen_url = (
+                    max(pool, key=lambda item: item[0]["price"])
+                    if is_high
+                    else min(pool, key=lambda item: item[0]["price"])
+                )
+                if not chosen_url and chosen.get("name"):
+                    chosen_url = await _pick_product_link_on_page(page, chosen["name"], entry.base_origin)
+                if chosen_url and canonical(chosen_url) != canonical(snapshot.get("url") or valid_current_url):
+                    try:
+                        resp = await page.goto(chosen_url, wait_until="domcontentloaded", timeout=15000)
+                        if resp and resp.status < 400:
+                            await _wait_for_visual_ready(page)
+                            await _dismiss_gate_if_needed(page)
+                            snapshot = await page.evaluate(DOM)
+                            try:
+                                full_text = await page.evaluate("() => ((document.querySelector('main') || document.body)?.innerText || '').trim().slice(0, 5500)")
+                                if full_text and len(full_text) > len(snapshot.get("text", "")):
+                                    snapshot["text"] = full_text
+                            except PlaywrightError:
+                                pass
+                    except PlaywrightError:
+                        pass
+                price_label = chosen.get("raw_price") or f"{chosen.get('currency') or ''} {chosen['price']}".strip()
+                header_note = f"{'Highest' if is_high else 'Lowest'} priced product on this page: {chosen.get('name')} ({price_label}).\n\n"
+                extracted_content = header_note + (snapshot.get("text") or "")
+                visible_section = "product_detail"
+                verified = bool(snapshot.get("title")) and len(extracted_content.strip()) >= 20
         # Strategy 0: Login action when requested or login URL is configured
         elif intent == "LOGIN_ACTION":
             login_url = (login_credentials or {}).get("login_url") or ""
@@ -870,7 +936,7 @@ async def _execute_async(
                     continue
 
             # Strategy 2b: Try clicking a matching header/nav button or JS-handled link if no URL link navigated
-            if not verified and target_section and not target_section.startswith(("product:", "scroll:", "history:")):
+            if not verified and target_section and not target_section.startswith(("product:", "scroll:", "history:", "price:")):
                 clean_nav = target_section.replace("_", " ").strip()
                 if clean_nav:
                     try:

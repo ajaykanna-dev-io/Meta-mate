@@ -17,7 +17,7 @@ export function createCallService({
   let notify = () => {};
   const pending = new Set();
   const introductionGreeting =
-    "Welcome! I'm MetaMate, your product guide. Let's explore the actual website together. I'll explain what appears, and you can ask questions at any time.";
+    "Welcome! I'm Sparky, your product guide. Let's explore the actual website together. I'll explain what appears, and you can ask questions at any time.";
   async function handoff(
     userId,
     id,
@@ -666,7 +666,7 @@ export function createCallService({
         answer = answer.claims.length
           ? {
               ...answer,
-              message: `Welcome! I'm MetaMate, your product guide. ${answer.message}`,
+              message: `Welcome! I'm Sparky, your product guide. ${answer.message}`,
               requiresHuman: false,
             }
           : { ...answer, message: introductionGreeting, requiresHuman: false };

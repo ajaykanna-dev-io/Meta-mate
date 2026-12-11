@@ -87,7 +87,16 @@ export function classifyCustomerIntent(question, sharedState = {}, product = nul
   let targetSection = currentSection;
   let explicitNavVerb = /\b(go\s*to|go\s+into|get\s+into|switch\s+to|head\s+to|jump\s+to|navigate|open|visit|scroll\s+to|show\s+me|click(?:\s+on)?|select|search(?:\s+for)?|find|walk\s*through|explore)\b/i.test(q);
 
-  if (/\b(pric(?:e|ing)|cost|how\s+much|plan|plans|subscription|tier|billing|fee)\b/i.test(q)) {
+  if (/\b(highest|most\s+expensive|costliest|priciest|top\s+price|maximum\s+price|max\s+price)\b/i.test(q)) {
+    intent = "NAVIGATE_TO_SECTION";
+    targetSection = "price:highest";
+  } else if (
+    /\b(lowest\s+pric(?:e|ed|ing)|cheapest|least\s+expensive|minimum\s+price|min\s+price)\b/i.test(q) ||
+    (/\b(lowest|budget|affordable)\b/i.test(q) && /\b(pric(?:e|ed|ing)|mobile|phone|product|item|laptop|one)\b/i.test(q))
+  ) {
+    intent = "NAVIGATE_TO_SECTION";
+    targetSection = "price:lowest";
+  } else if (/\b(pric(?:e|ing)|cost|how\s+much|plan|plans|subscription|tier|billing|fee)\b/i.test(q)) {
     intent = "SHOW_PRICING";
     targetSection = "pricing";
   } else if (/\b(spec|specs|specification|specifications|technical|dimension|dimensions|processor|cpu|ram|memory|storage|battery|weight|compatibility|requirements|architecture|api)\b/i.test(q)) {

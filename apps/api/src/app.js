@@ -10,16 +10,36 @@ import {createCallService} from './calls.service.js';
 import {callVoiceRoutes} from './calls.voice.js';
 import {publicRagRoutes} from './public-rag.routes.js';
 
+function parseAllowedOrigins(raw) {
+  const list = String(raw || '')
+    .split(',')
+    .map((s) => s.trim().replace(/\/$/, ''))
+    .filter(Boolean);
+  return list.length ? list : ['http://localhost:5173'];
+}
+
+export function isOriginAllowed(origin, allowedRaw) {
+  if (!origin) return false;
+  const clean = String(origin).trim().replace(/\/$/, '');
+  const list = Array.isArray(allowedRaw) ? allowedRaw : parseAllowedOrigins(allowedRaw);
+  return list.includes('*') || list.includes(clean);
+}
+
 export function createApp({ store, agentUrl = process.env.AGENT_BASE_URL || 'http://127.0.0.1:8000', fetchImpl = fetch, webOrigin = process.env.WEB_ORIGIN || 'http://localhost:5173', secureCookies = process.env.NODE_ENV === 'production', authLimit = 20,agentToken=process.env.AGENT_INTERNAL_TOKEN } = {}) {
   if (!store) throw new Error('A PostgreSQL store is required.');
+  const allowedOrigins = parseAllowedOrigins([webOrigin, process.env.CORS_ORIGINS].filter(Boolean).join(','));
   const app = express();
+  app.set('trust proxy', 1);
   app.disable('x-powered-by');
-  app.use(cors({ origin: webOrigin, credentials: true }));
+  app.use(cors({
+    origin: (origin, cb) => (!origin || isOriginAllowed(origin, allowedOrigins) ? cb(null, true) : cb(null, false)),
+    credentials: true,
+  }));
   // Browsers supply Origin on unsafe fetches. Reject missing/foreign origins
   // as well as HTML form submissions to protect all cookie-authenticated writes.
   app.use('/api', (req, res, next) => {
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
-      if (req.get('Origin') !== webOrigin) return res.status(403).json({ message: 'Request origin is not allowed.' });
+      if (!isOriginAllowed(req.get('Origin'), allowedOrigins)) return res.status(403).json({ message: 'Request origin is not allowed.' });
       if (req.method !== 'DELETE' && !req.is('application/json')) return res.status(415).json({ message: 'Use application/json for API requests.' });
     }
     next();

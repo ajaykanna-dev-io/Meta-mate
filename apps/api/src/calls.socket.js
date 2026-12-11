@@ -1,14 +1,19 @@
 import { Server } from "socket.io";
+import { isOriginAllowed } from "./app.js";
 import { boundedText, callError, requireUuid } from "./call-errors.js";
 
 export function attachCallSockets(
   server,
   { app, store, webOrigin = process.env.WEB_ORIGIN || "http://localhost:5173" },
 ) {
+  const allowedOrigins = [webOrigin, process.env.CORS_ORIGINS].filter(Boolean).join(",");
   const io = new Server(server, {
-    cors: { origin: webOrigin, credentials: true },
+    cors: {
+      origin: (origin, cb) => (!origin || isOriginAllowed(origin, allowedOrigins) ? cb(null, true) : cb(null, false)),
+      credentials: true,
+    },
     maxHttpBufferSize: 48000,
-    allowRequest: (req, done) => done(null, req.headers.origin === webOrigin),
+    allowRequest: (req, done) => done(null, isOriginAllowed(req.headers.origin, allowedOrigins)),
   });
   const service = app.locals.calls,
     auth = app.locals.auth,

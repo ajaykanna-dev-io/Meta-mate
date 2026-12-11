@@ -857,11 +857,11 @@ export default function CallPanel({ initial, user, onClose }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#d8f25a] text-xl font-bold text-[#0e2216]">
-              m
+              S
             </span>
             <div>
               <h1 className="font-serif text-lg! font-semibold text-white!">
-                {conversation.agent.name}
+                Sparky
               </h1>
               <p className="text-xs text-[#9cb9a7]">
                 {conversation.product.name} ·{" "}
@@ -1242,7 +1242,7 @@ export default function CallPanel({ initial, user, onClose }) {
                 <div className="relative flex h-14 w-14 items-center justify-center">
                   <span className="absolute inset-0 animate-ping rounded-full bg-[#d8f25a]/25" />
                   <span className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-[#d8f25a] text-xl font-bold text-[#0e2216] shadow-lg">
-                    m
+                    S
                   </span>
                 </div>
                 <div className="flex h-5 items-center gap-1.5" aria-hidden="true">
@@ -1253,7 +1253,7 @@ export default function CallPanel({ initial, user, onClose }) {
                 </div>
                 <div>
                   <p className="text-xs font-semibold text-[#d8f25a]">
-                    MetaMate AI
+                    Sparky
                   </p>
                   <p className="mt-0.5 text-xs text-[#e8f3ec]">
                     {agentActivity.label || "Preparing your response…"}
@@ -1418,7 +1418,7 @@ export default function CallPanel({ initial, user, onClose }) {
                 key={message.id}
               >
                 <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-[#d8f25a]">
-                  {message.senderType}
+                  {message.senderType === "ai" ? "Sparky" : message.senderType}
                 </p>
                 <p className="whitespace-pre-wrap wrap-anywhere text-sm">
                   {message.content}

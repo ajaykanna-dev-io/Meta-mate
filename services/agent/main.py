@@ -10,6 +10,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse,Response
 from pydantic import BaseModel, Field
 from knowledge import discover_product
@@ -26,6 +27,20 @@ load_dotenv(Path(__file__).with_name('.env'))
 discovery_slot = threading.BoundedSemaphore(1)
 
 app = FastAPI(title="MetaMate AI Agent")
+
+_cors_origins = [
+    o.strip().rstrip("/")
+    for o in os.environ.get("CORS_ORIGINS", os.environ.get("WEB_ORIGIN", "")).split(",")
+    if o.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins if _cors_origins and "*" not in _cors_origins else [],
+    allow_origin_regex=r"https?://.*" if not _cors_origins or "*" in _cors_origins else None,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 def require_internal(authorization):
     token=os.environ.get('AGENT_INTERNAL_TOKEN','')
